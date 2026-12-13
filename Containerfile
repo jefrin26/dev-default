@@ -1,4 +1,5 @@
-FROM debian:trixie-slim
+# Fully qualified registry so Podman never blocks on short-name resolution.
+FROM docker.io/library/debian:trixie-slim
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PORT=8080 \

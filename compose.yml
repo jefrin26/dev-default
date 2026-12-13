@@ -1,0 +1,20 @@
+services:
+  dev-default:
+    build:
+      context: .
+    image: localhost/dev-default:latest
+    container_name: dev-default
+    ports:
+      - "9300:8080"
+    env_file:
+      - .env
+    environment:
+      PORT: "8080"
+      DATA_DIR: /app/data
+    volumes:
+      # :z relabels the bind mount for SELinux; harmless where SELinux is off.
+      - ./data:/app/data:z
+    restart: unless-stopped
+    # Rootless Podman maps the host user to container UID 1000 (the image's
+    # "app" user), so the bind-mounted data directory stays writable.
+    userns_mode: "keep-id:uid=1000,gid=1000"
