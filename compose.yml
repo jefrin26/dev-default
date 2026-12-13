@@ -12,7 +12,7 @@ services:
     networks:
       - synapse-bridge
     environment:
-      PORT: "8080"
+      PORT: "37002"
       DATA_DIR: /app/data
     volumes:
       # :z relabels the bind mount for SELinux; harmless where SELinux is off.
