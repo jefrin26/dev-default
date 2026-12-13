@@ -2,6 +2,7 @@ services:
   dev-default:
     build:
       context: .
+      dockerfile: Containerfile 
     image: localhost/dev-default:latest
     container_name: dev-default
     ports:
