@@ -6,7 +6,7 @@ services:
     image: localhost/dev-default:latest
     container_name: dev-default
     ports:
-      - "37002:8080"
+      - "37002:37002"
     env_file:
       - .env
     networks:
