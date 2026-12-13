@@ -8,6 +8,8 @@ services:
       - "37002:8080"
     env_file:
       - .env
+    networks:
+      - synapse-bridge
     environment:
       PORT: "8080"
       DATA_DIR: /app/data
@@ -18,3 +20,7 @@ services:
     # Rootless Podman maps the host user to container UID 1000 (the image's
     # "app" user), so the bind-mounted data directory stays writable.
     userns_mode: "keep-id:uid=1000,gid=1000"
+
+networks:
+  synapse-bridge:
+    external: true
