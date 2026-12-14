@@ -1,40 +1,44 @@
-# Fully qualified registry so Podman never blocks on short-name resolution.
-FROM docker.io/library/debian:trixie-slim
-
-ENV DEBIAN_FRONTEND=noninteractive \
-    PORT=8080 \
-    DATA_DIR=/app/data
-
-# Debian Trixie ships Node 20 + npm 9, which is enough for Vite 6 and Express 5.
-# libzstd1 must be explicitly upgraded: the base image version is affected by
-# CVE-2026-124851 and plain apt-get install does not upgrade installed packages.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-        nodejs \
-        npm \
-        ca-certificates \
-    && apt-get install -y --only-upgrade --no-install-recommends libzstd1 \
-    && rm -rf /var/lib/apt/lists/*
+# Build stage: the toolchain (npm, TypeScript, Vite) stays out of the final image.
+FROM docker.io/library/node:26-alpine AS build
 
 WORKDIR /app
 
-# Build dependencies are needed for `npm run build`, then pruned below.
 COPY package.json package-lock.json ./
 RUN npm ci --include=dev
 
 COPY index.html vite.config.ts tsconfig.json tsconfig.app.json tsconfig.node.json ./
 COPY src/ ./src/
-COPY server/ ./server/
 
 RUN npm run build \
-    && npm prune --omit=dev \
-    && useradd --uid 1000 --create-home app \
-    && mkdir -p /app/data \
-    && chown -R app:app /app
+    && npm prune --omit=dev
 
-ENV NODE_ENV=production
+# Runtime stage: plain Alpine plus the Node runtime. Alpine's `nodejs` package
+# is much smaller than Debian slim + nodejs/npm, and npm is not installed because
+# it is only needed while building.
+FROM docker.io/library/alpine:3.25
+
+ENV NODE_ENV=production \
+    PORT=8080 \
+    DATA_DIR=/app/data
+
+# tini reaps orphaned children and forwards signals so Node shuts down cleanly
+# when it runs as PID 1. The app user keeps UID/GID 1000 for rootless Podman's
+# keep-id mapping used by compose.yml.
+RUN apk add --no-cache nodejs tini \
+    && addgroup -g 1000 app \
+    && adduser -u 1000 -D -G app -h /app -s /sbin/nologin app
+
+WORKDIR /app
+
+COPY --from=build --chown=app:app /app/package.json ./
+COPY --from=build --chown=app:app /app/node_modules ./node_modules
+COPY --from=build --chown=app:app /app/dist ./dist
+COPY --chown=app:app server/ ./server/
+
+RUN mkdir -p /app/data && chown app:app /app/data
 
 USER app
 EXPOSE 8080
 
+ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["node", "server/index.js"]
